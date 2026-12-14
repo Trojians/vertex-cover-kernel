@@ -76,10 +76,33 @@ def _parse(data):
         return list(map(int, data.split()))
 
 
+def _greedy_lb(comp, cand):
+    """A greedy clique, as a lower bound that lets the branch and
+    bound prune from the first node instead of discovering its
+    incumbent deep in the search.  Vertices are tried in degree
+    order (within cand); a vertex joins when it is adjacent to
+    every vertex already chosen, which the masks test in one op."""
+    verts = []
+    m = cand
+    while m:
+        lsb = m & -m
+        v = IDX[lsb]
+        m ^= lsb
+        verts.append(((comp[v] & cand).bit_count(), v))
+    verts.sort(reverse=True)
+    chosen = 0
+    size = 0
+    for _, v in verts:
+        if chosen & ~comp[v] == 0:
+            chosen |= BIT[v]
+            size += 1
+    return size
+
+
 def _mcq(comp, cand):
     """Size of a maximum clique in the graph whose adjacency masks
     are comp (comp[v] includes v itself), restricted to cand."""
-    best = 0
+    best = _greedy_lb(comp, cand) if cand else 0
 
     def expand(depth, cand):
         nonlocal best
